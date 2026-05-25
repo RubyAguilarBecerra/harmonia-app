@@ -182,9 +182,89 @@ textarea:focus, input[type=text]:focus { border-color: var(--gold); }
   background: var(--bg3); border: 0.5px solid var(--border2);
   border-radius: 12px; padding: 12px; min-height: 80px;
   font-size: 14px; line-height: 1.8; word-break: break-word;
+  white-space: pre-wrap;
 }
 .chord-highlight { color: var(--gold); font-weight: 600; }
 .nashville-highlight { color: var(--purple); font-weight: 600; }
+.analysis-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.analysis-item {
+  display: flex; gap: 10px; align-items: flex-start;
+  background: var(--bg3); border: 0.5px solid var(--border2);
+  border-radius: 12px; padding: 12px;
+}
+.analysis-icon { font-size: 18px; line-height: 1; margin-top: 1px; }
+.analysis-label { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+.analysis-value { font-size: 14px; font-weight: 600; color: var(--text); }
+.utility-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.utility-grid .btn-secondary {
+  width: 100%;
+  padding: 10px 8px;
+}
+.view-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.view-tab {
+  padding: 8px 14px; border-radius: 20px; font-size: 13px; font-weight: 600;
+  background: var(--bg3); border: 0.5px solid var(--border2); color: var(--muted);
+  cursor: pointer; transition: all 0.15s;
+  -webkit-user-select: none; user-select: none;
+}
+.view-tab.active { background: var(--purple); border-color: transparent; color: #fff; }
+.musical-panel { display: none; min-height: 140px; }
+.musical-panel.active { display: block; }
+.musician-textarea {
+  min-height: 132px;
+  line-height: 1.7;
+  font-size: 15px;
+}
+.helper-text {
+  font-size: 11px;
+  color: var(--muted2);
+  margin-top: 8px;
+  line-height: 1.5;
+}
+.status-line {
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+  margin-top: 8px;
+}
+.sound-grid,
+.practice-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.metro-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.metro-stat {
+  background: var(--bg3);
+  border: 0.5px solid var(--border2);
+  border-radius: 12px;
+  padding: 12px;
+}
+.metro-stat .label { margin-bottom: 4px; }
+.metro-stat-value { font-size: 16px; font-weight: 700; color: var(--text); }
+.metro-practice-note {
+  font-size: 11px;
+  color: var(--muted2);
+  margin-top: 10px;
+  line-height: 1.5;
+}
 .key-display {
   display: flex; align-items: center; justify-content: space-between;
   background: var(--bg3); border: 0.5px solid var(--border2);
@@ -387,6 +467,17 @@ textarea:focus, input[type=text]:focus { border-color: var(--gold); }
   font-size: 11px; font-weight: 600;
   background: rgba(245,200,66,0.15); color: var(--gold);
 }
+@media (max-width: 640px) {
+  .analysis-grid,
+  .sound-grid,
+  .practice-grid,
+  .metro-mini-grid {
+    grid-template-columns: 1fr;
+  }
+  .utility-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 </style>
 </head>
 <body>
@@ -455,10 +546,53 @@ textarea:focus, input[type=text]:focus { border-color: var(--gold); }
 
   <div class="card">
     <div class="card-title">Progresión de acordes</div>
-    <textarea id="trans-input" rows="3" placeholder="Ej: C Am F G   o   Do Lam Fa Sol"></textarea>
+    <textarea id="trans-input" class="musician-textarea" rows="5" placeholder="Ej:&#10;Intro/Verso:&#10;Bm  G  D&#10;&#10;Pre-coro:&#10;A  G  D&#10;&#10;o en notación latina:&#10;Do  Lam  Fa  Sol"></textarea>
+    <div class="utility-grid mt12">
+      <button class="btn btn-secondary btn-sm" onclick="copyTrans()">📋 Copiar</button>
+      <button class="btn btn-secondary btn-sm" onclick="clearTrans()">🧹 Limpiar</button>
+      <button class="btn btn-secondary btn-sm" onclick="pasteTrans()">📥 Pegar</button>
+      <button class="btn btn-secondary btn-sm" onclick="showTransView('nashville')">🎼 Nashville</button>
+      <button class="btn btn-secondary btn-sm" onclick="restoreTrans()">🔁 Restaurar</button>
+      <button class="btn btn-secondary btn-sm" onclick="saveTrans()">💾 Guardar</button>
+    </div>
     <div class="info-row mt8">
       <span id="trans-detected">Tonalidad detectada: —</span>
       <span id="trans-count">0 acordes</span>
+    </div>
+    <div class="helper-text">El parser conserva saltos de línea, espacios, emojis y secciones. Solo se transforman acordes musicales válidos.</div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Análisis musical</div>
+    <div class="analysis-grid">
+      <div class="analysis-item">
+        <div class="analysis-icon">🎵</div>
+        <div>
+          <div class="analysis-label">Tonalidad detectada</div>
+          <div class="analysis-value" id="analysis-key">—</div>
+        </div>
+      </div>
+      <div class="analysis-item">
+        <div class="analysis-icon">🌓</div>
+        <div>
+          <div class="analysis-label" id="analysis-relative-label">Relativa</div>
+          <div class="analysis-value" id="analysis-relative">—</div>
+        </div>
+      </div>
+      <div class="analysis-item">
+        <div class="analysis-icon">🎼</div>
+        <div>
+          <div class="analysis-label">Progresión</div>
+          <div class="analysis-value" id="analysis-progression">—</div>
+        </div>
+      </div>
+      <div class="analysis-item">
+        <div class="analysis-icon">🎹</div>
+        <div>
+          <div class="analysis-label">Acordes detectados</div>
+          <div class="analysis-value" id="analysis-chords">—</div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -491,11 +625,17 @@ textarea:focus, input[type=text]:focus { border-color: var(--gold); }
   </div>
 
   <div class="card">
-    <div class="card-title">Resultado transposición</div>
-    <div class="trans-output" id="trans-output">
+    <div class="card-title">Vistas musicales</div>
+    <div class="view-tabs" id="trans-view-tabs">
+      <div class="view-tab active" data-view="original" onclick="showTransView('original')">Original</div>
+      <div class="view-tab" data-view="nashville" onclick="showTransView('nashville')">Nashville</div>
+      <div class="view-tab" data-view="transposed" onclick="showTransView('transposed')">Transpuesto</div>
+    </div>
+    <div class="trans-output musical-panel active" id="trans-view-original">
       <span style="color:var(--muted2)">El resultado aparecerá aquí…</span>
     </div>
-    <button class="btn btn-secondary btn-sm mt8" onclick="copyTrans()" style="width:100%; margin-top:10px">📋 Copiar resultado</button>
+    <div class="trans-output musical-panel" id="trans-view-nashville"></div>
+    <div class="trans-output musical-panel" id="trans-view-transposed"></div>
   </div>
 </section>
 
@@ -531,7 +671,15 @@ textarea:focus, input[type=text]:focus { border-color: var(--gold); }
 
   <div class="card">
     <div class="card-title">Convertir acordes</div>
-    <textarea id="nash-input" rows="3" placeholder="Ej: C Am F G"></textarea>
+    <textarea id="nash-input" class="musician-textarea" rows="5" placeholder="Ej:&#10;Bm  G  D&#10;&#10;Pre-coro:&#10;A  G  D"></textarea>
+    <div class="utility-grid mt12">
+      <button class="btn btn-secondary btn-sm" onclick="copyNash()">📋 Copiar</button>
+      <button class="btn btn-secondary btn-sm" onclick="clearNash()">🧹 Limpiar</button>
+      <button class="btn btn-secondary btn-sm" onclick="pasteNash()">📥 Pegar</button>
+      <button class="btn btn-secondary btn-sm" onclick="loadTransIntoNash()">🎼 Desde Trans</button>
+      <button class="btn btn-secondary btn-sm" onclick="restoreNash()">🔁 Restaurar</button>
+      <button class="btn btn-secondary btn-sm" onclick="saveNash()">💾 Guardar</button>
+    </div>
     <button class="btn btn-primary mt8" onclick="convertNashville()">Convertir a Nashville</button>
   </div>
 
@@ -582,11 +730,21 @@ textarea:focus, input[type=text]:focus { border-color: var(--gold); }
   <div style="margin-top:20px; display:flex; justify-content:center">
     <button class="play-btn" id="metro-play-btn" onclick="toggleMetro()">▶</button>
   </div>
+  <div class="status-line" id="metro-status">Toca reproducir una vez para activar el audio en Safari, Android y PWA.</div>
+
+  <div class="card">
+    <div class="card-title">Sonido del click</div>
+    <div class="sound-grid" id="metro-sound-group">
+      <div class="pill-opt active" onclick="setMetroSound('classic')">Clásico</div>
+      <div class="pill-opt" onclick="setMetroSound('digital')">Digital</div>
+      <div class="pill-opt" onclick="setMetroSound('woodblock')">Woodblock</div>
+      <div class="pill-opt" onclick="setMetroSound('hihat')">Hi-hat</div>
+    </div>
+  </div>
 
   <div class="card mt8">
     <div class="card-title">Compás</div>
     <div class="pill-group" id="time-sig-group">
-      <div class="pill-opt" onclick="setTimeSig(2)">2/4</div>
       <div class="pill-opt active" onclick="setTimeSig(4)">4/4</div>
       <div class="pill-opt" onclick="setTimeSig(3)">3/4</div>
       <div class="pill-opt" onclick="setTimeSig(6)">6/8</div>
@@ -618,6 +776,55 @@ textarea:focus, input[type=text]:focus { border-color: var(--gold); }
         <span style="flex:1">Presto</span><span style="color:var(--text)">168–240</span>
       </div>
     </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Práctica y respuesta móvil</div>
+    <div class="metro-mini-grid">
+      <div class="metro-stat">
+        <div class="label">Persistencia BPM</div>
+        <div class="metro-stat-value" id="metro-bpm-memory">Guardado automático</div>
+      </div>
+      <div class="metro-stat">
+        <div class="label">Haptic feedback</div>
+        <div class="pill-group" id="metro-haptic-group">
+          <div class="pill-opt active" onclick="setHaptics(true)">Activado</div>
+          <div class="pill-opt" onclick="setHaptics(false)">Apagado</div>
+        </div>
+      </div>
+    </div>
+    <div class="divider"></div>
+    <div class="label">Modo práctica</div>
+    <div class="practice-grid">
+      <div>
+        <div class="label">Auto incremento</div>
+        <div class="pill-group" id="metro-practice-toggle">
+          <div class="pill-opt" onclick="setPracticeEnabled(false)">Off</div>
+          <div class="pill-opt active" onclick="setPracticeEnabled(true)">On</div>
+        </div>
+      </div>
+      <div>
+        <div class="label">Incremento</div>
+        <div class="pill-group" id="metro-practice-step">
+          <div class="pill-opt" onclick="setPracticeStep(1)">+1 BPM</div>
+          <div class="pill-opt active" onclick="setPracticeStep(2)">+2 BPM</div>
+          <div class="pill-opt" onclick="setPracticeStep(5)">+5 BPM</div>
+        </div>
+      </div>
+      <div>
+        <div class="label">Cada</div>
+        <div class="pill-group" id="metro-practice-every">
+          <div class="pill-opt" onclick="setPracticeEvery(4)">4 compases</div>
+          <div class="pill-opt active" onclick="setPracticeEvery(8)">8 compases</div>
+          <div class="pill-opt" onclick="setPracticeEvery(16)">16 compases</div>
+        </div>
+      </div>
+      <div>
+        <div class="label">Estado</div>
+        <div class="metro-stat-value" id="metro-practice-status">Listo</div>
+      </div>
+    </div>
+    <div class="metro-practice-note">El modo práctica aumenta el BPM automáticamente manteniendo acento, subdivisión y sonido activo durante el ensayo.</div>
   </div>
 </section>
 
@@ -1908,6 +2115,1213 @@ function init() {
 }
 
 init();
+</script>
+<script>
+// ===========================
+// PROFESSIONAL MUSIC PATCH
+// ===========================
+(function () {
+  const APP_STORAGE_KEYS = {
+    transDraft: 'harmonia.trans.draft.v3',
+    transSaved: 'harmonia.trans.saved.v3',
+    nashDraft: 'harmonia.nash.draft.v3',
+    nashSaved: 'harmonia.nash.saved.v3',
+    metro: 'harmonia.metro.settings.v3'
+  };
+
+  const DEGREE_LABELS_PRO = ['1', '2', '3', '4', '5', '6', '7'];
+  const KEY_MODELS_PRO = {
+    major: {
+      label: 'Mayor',
+      intervals: [0, 2, 4, 5, 7, 9, 11],
+      qualities: ['major', 'minor', 'minor', 'major', 'major', 'minor', 'dim']
+    },
+    minor: {
+      label: 'Menor',
+      intervals: [0, 2, 3, 5, 7, 8, 10],
+      qualities: ['minor', 'dim', 'major', 'minor', 'minor', 'major', 'major']
+    }
+  };
+
+  const VALID_SUFFIX_PARTS_PRO = [
+    'maj7#11', 'mmaj9', 'mmaj7', 'maj13', 'maj11', 'maj9', 'maj7', 'maj6',
+    'min13', 'min11', 'min9', 'min7', 'min6', 'add13', 'add11', 'add9',
+    'sus2', 'sus4', 'dim7', 'm13', 'm11', 'm9', 'm7', 'm6', 'alt', 'maj',
+    'm',
+    'min', 'sus', 'dim', 'aug', '13', '11', '9', '7', '6', '5', '2',
+    '#13', '#11', '#9', '#5', 'b13', 'b11', 'b9', 'b5'
+  ];
+
+  const SOUND_LABELS = {
+    classic: 'Clásico',
+    digital: 'Digital',
+    woodblock: 'Woodblock',
+    hihat: 'Hi-hat'
+  };
+
+  function el(id) {
+    return document.getElementById(id);
+  }
+
+  function clampPro(value, min, max) {
+    return Math.max(min, Math.min(max, value));
+  }
+
+  function safeGet(key, fallback) {
+    try {
+      const value = localStorage.getItem(key);
+      return value === null ? fallback : value;
+    } catch (error) {
+      return fallback;
+    }
+  }
+
+  function safeGetJson(key, fallback) {
+    try {
+      const value = localStorage.getItem(key);
+      return value ? JSON.parse(value) : fallback;
+    } catch (error) {
+      return fallback;
+    }
+  }
+
+  function safeSet(key, value) {
+    try {
+      localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
+    } catch (error) {
+      // ignore storage failures on private mode / PWA
+    }
+  }
+
+  function escapeHtmlPro(text) {
+    return String(text)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function showToast(message) {
+    const toast = document.createElement('div');
+    toast.textContent = message;
+    Object.assign(toast.style, {
+      position: 'fixed',
+      bottom: '90px',
+      left: '50%',
+      transform: 'translateX(-50%)',
+      background: 'rgba(245,200,66,0.94)',
+      color: '#000',
+      padding: '9px 18px',
+      borderRadius: '20px',
+      fontSize: '13px',
+      fontWeight: '700',
+      zIndex: '999',
+      transition: 'opacity 0.3s'
+    });
+    document.body.appendChild(toast);
+    setTimeout(() => {
+      toast.style.opacity = '0';
+      setTimeout(() => toast.remove(), 300);
+    }, 1600);
+  }
+
+  function autoResize(textarea) {
+    if (!textarea) return;
+    textarea.style.height = 'auto';
+    textarea.style.height = textarea.scrollHeight + 'px';
+  }
+
+  async function writeClipboard(text) {
+    if (!navigator.clipboard?.writeText) {
+      showToast('El portapapeles no está disponible.');
+      return false;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (error) {
+      showToast('No se pudo copiar.');
+      return false;
+    }
+  }
+
+  async function readClipboard() {
+    if (!navigator.clipboard?.readText) {
+      showToast('El portapapeles no está disponible.');
+      return '';
+    }
+    try {
+      return await navigator.clipboard.readText();
+    } catch (error) {
+      showToast('No se pudo leer el portapapeles.');
+      return '';
+    }
+  }
+
+  function cloneWithoutListeners(id) {
+    const original = el(id);
+    if (!original) return null;
+    const clone = original.cloneNode(true);
+    original.replaceWith(clone);
+    return clone;
+  }
+
+  function parseNoteLiteralPro(token) {
+    const match = token.match(/^(Do|Re|Mi|Fa|Sol|La|Si|[A-G])([#b]?)$/);
+    if (!match) return null;
+    const normalizedRoot = NOTE_ALIASES[match[1]] || match[1];
+    const noteName = normalizedRoot + (match[2] || '');
+    const sharpIndex = NOTES_SHARP.indexOf(noteName);
+    const flatIndex = NOTES_FLAT.indexOf(noteName);
+    const index = sharpIndex >= 0 ? sharpIndex : flatIndex;
+    if (index < 0) return null;
+    return { token, name: noteName, index };
+  }
+
+  function noteIndex(note) {
+    return parseNoteLiteralPro(note)?.index ?? -1;
+  }
+
+  function formatNoteIndexPro(index, notation) {
+    const notes = notation === 'flat' ? NOTES_FLAT : NOTES_SHARP;
+    return notes[((index % 12) + 12) % 12];
+  }
+
+  function normalizeSuffixPro(rawSuffix) {
+    return (rawSuffix || '')
+      .replace(/\s+/g, '')
+      .replace(/Δ/g, 'maj')
+      .replace(/Maj/g, 'maj')
+      .replace(/MIN/g, 'min')
+      .replace(/Min/g, 'min')
+      .replace(/^M(?=\d)/, 'maj');
+  }
+
+  function isValidChordSuffixPro(rawSuffix) {
+    let rest = normalizeSuffixPro(rawSuffix);
+    while (rest.length > 0) {
+      const part = VALID_SUFFIX_PARTS_PRO.find((candidate) => rest.startsWith(candidate));
+      if (!part) return false;
+      rest = rest.slice(part.length);
+    }
+    return true;
+  }
+
+  function isMinorSuffixPro(suffix) {
+    return /^m(?!aj)/.test(suffix) || /^min/.test(suffix);
+  }
+
+  function isMajorExtensionPro(suffix) {
+    return /^maj/.test(suffix);
+  }
+
+  function isDominantLikePro(suffix) {
+    return /^(7|9|11|13)/.test(suffix) || suffix.includes('alt') || /^6$/.test(suffix);
+  }
+
+  function chordQualityFamilyPro(chord) {
+    if (chord.suffix.startsWith('dim')) return 'dim';
+    if (chord.suffix.startsWith('aug')) return 'aug';
+    if (isMinorSuffixPro(chord.suffix)) return 'minor';
+    if (chord.suffix.startsWith('sus')) return 'sus';
+    if (isMajorExtensionPro(chord.suffix) || chord.suffix === '' || chord.suffix.startsWith('add')) return 'major';
+    if (isDominantLikePro(chord.suffix)) return 'dominant';
+    return 'major';
+  }
+
+  function parseChordSymbolPro(symbol) {
+    const slashParts = symbol.split('/');
+    if (slashParts.length > 2) return null;
+    const baseSymbol = slashParts[0];
+    const bassSymbol = slashParts[1] || '';
+    const rootMatch = baseSymbol.match(/^((?:Do|Re|Mi|Fa|Sol|La|Si|[A-G])(?:#|b)?)(.*)$/);
+    if (!rootMatch) return null;
+
+    const root = parseNoteLiteralPro(rootMatch[1]);
+    if (!root) return null;
+
+    const suffixRaw = rootMatch[2] || '';
+    if (suffixRaw && !isValidChordSuffixPro(suffixRaw)) return null;
+
+    const bass = bassSymbol ? parseNoteLiteralPro(bassSymbol) : null;
+    if (bassSymbol && !bass) return null;
+
+    return {
+      raw: symbol,
+      rootText: rootMatch[1],
+      rootIndex: root.index,
+      suffixRaw,
+      suffix: normalizeSuffixPro(suffixRaw),
+      bassText: bassSymbol,
+      bassIndex: bass?.index ?? null
+    };
+  }
+
+  function splitWrappersPro(token) {
+    const match = token.match(/^([(\["'“‘]*)(.*?)([)\]"'”’.,!?;:]*)$/u);
+    return match
+      ? { lead: match[1], core: match[2], trail: match[3] }
+      : { lead: '', core: token, trail: '' };
+  }
+
+  function isStrongCandidatePro(chord) {
+    return Boolean(
+      chord.suffix ||
+      chord.bassText ||
+      chord.rootText.length > 1 ||
+      /[#b]/.test(chord.rootText)
+    );
+  }
+
+  function shouldInterpretCandidatePro(candidates, index, pieces, lineText) {
+    const candidate = candidates[index];
+    if (!candidate?.chord) return false;
+
+    const chordCandidates = candidates.filter((item) => item?.chord);
+    if (isStrongCandidatePro(candidate.chord)) return true;
+    if (chordCandidates.length >= 2) return true;
+    if (lineText.trim() === candidate.originalToken) return true;
+
+    const left = pieces.slice(0, index).join('');
+    const right = pieces.slice(index + 1).join('');
+    if (/[:|]\s*$/.test(left)) return true;
+    if (/^\s*(?:\||-)/.test(right)) return true;
+    if (candidate.originalToken.includes('[') || candidate.originalToken.includes(']')) return true;
+    return false;
+  }
+
+  function tokenizeSongTextPro(text) {
+    const lines = text.split('\n');
+    const result = { lines: [], chords: [] };
+
+    lines.forEach((line, lineIndex) => {
+      const pieces = line.split(/(\s+)/);
+      const tokens = pieces.map((piece) => {
+        if (/^\s+$/.test(piece) || piece === '') return null;
+        const wrappers = splitWrappersPro(piece);
+        return {
+          originalToken: piece,
+          lead: wrappers.lead,
+          core: wrappers.core,
+          trail: wrappers.trail,
+          chord: parseChordSymbolPro(wrappers.core),
+          isChord: false
+        };
+      });
+
+      tokens.forEach((token, tokenIndex) => {
+        if (!token?.chord) return;
+        token.isChord = shouldInterpretCandidatePro(tokens, tokenIndex, pieces, line);
+        if (token.isChord) {
+          result.chords.push({
+            ...token.chord,
+            lead: token.lead,
+            trail: token.trail,
+            lineIndex,
+            tokenIndex
+          });
+        }
+      });
+
+      result.lines.push({ text: line, pieces, tokens });
+    });
+
+    return result;
+  }
+
+  function renderParsedTextPro(parsed, transformChord) {
+    return parsed.lines.map(({ pieces, tokens }) => {
+      return pieces.map((piece, index) => {
+        if (/^\s+$/.test(piece) || piece === '') return piece;
+        const token = tokens[index];
+        if (!token?.isChord) return escapeHtmlPro(piece);
+        return transformChord(token);
+      }).join('');
+    }).join('\n');
+  }
+
+  function buildChordDisplayPro(chord, rootIndex, bassIndex, notation, suffixOverride) {
+    const root = formatNoteIndexPro(rootIndex, notation);
+    const bass = bassIndex === null ? '' : '/' + formatNoteIndexPro(bassIndex, notation);
+    return root + (suffixOverride ?? chord.suffixRaw ?? '') + bass;
+  }
+
+  function transposeChordObjectPro(chord, semitones, notation) {
+    return buildChordDisplayPro(
+      chord,
+      chord.rootIndex + semitones,
+      chord.bassIndex === null ? null : chord.bassIndex + semitones,
+      notation,
+      chord.suffixRaw
+    );
+  }
+
+  function normalizeDiffPro(diff) {
+    const options = [diff, diff - 12, diff + 12];
+    return options.sort((a, b) => Math.abs(a) - Math.abs(b))[0];
+  }
+
+  function noteToDegreeLabelPro(noteIdx, keyIdx, mode) {
+    const scale = KEY_MODELS_PRO[mode].intervals;
+    const delta = ((noteIdx - keyIdx) % 12 + 12) % 12;
+    const exact = scale.indexOf(delta);
+    if (exact >= 0) return DEGREE_LABELS_PRO[exact];
+
+    const candidates = [];
+    scale.forEach((interval, degreeIdx) => {
+      const diff = normalizeDiffPro(delta - interval);
+      if (diff === -1) candidates.push({ label: 'b' + DEGREE_LABELS_PRO[degreeIdx], weight: 1 });
+      if (diff === 1) candidates.push({ label: '#' + DEGREE_LABELS_PRO[degreeIdx], weight: 2 });
+    });
+
+    if (!candidates.length) return null;
+    candidates.sort((a, b) => a.weight - b.weight);
+    return candidates[0].label;
+  }
+
+  function degreeLabelToNoteIndexPro(label, keyIdx, mode) {
+    const match = label.match(/^([#b]?)([1-7])$/);
+    if (!match) return null;
+    const accidental = match[1];
+    const degreeIdx = parseInt(match[2], 10) - 1;
+    let note = keyIdx + KEY_MODELS_PRO[mode].intervals[degreeIdx];
+    if (accidental === '#') note += 1;
+    if (accidental === 'b') note -= 1;
+    return ((note % 12) + 12) % 12;
+  }
+
+  function chordToNashvilleSymbolPro(chord, keyIdx, mode) {
+    const rootDegree = noteToDegreeLabelPro(chord.rootIndex, keyIdx, mode);
+    if (!rootDegree) return chord.raw;
+    const bassDegree = chord.bassIndex === null ? '' : noteToDegreeLabelPro(chord.bassIndex, keyIdx, mode);
+    return rootDegree + (chord.suffix || '') + (bassDegree ? '/' + bassDegree : '');
+  }
+
+  function nashvilleToChordSymbolPro(symbol, keyIdx, mode, notation) {
+    const match = symbol.match(/^([#b]?)([1-7])(.*?)(?:\/([#b]?)([1-7]))?$/);
+    if (!match) return symbol;
+    const rootIdx = degreeLabelToNoteIndexPro(match[1] + match[2], keyIdx, mode);
+    if (rootIdx === null) return symbol;
+    const bassIdx = match[4] && match[5]
+      ? degreeLabelToNoteIndexPro(match[4] + match[5], keyIdx, mode)
+      : null;
+    return buildChordDisplayPro({ suffixRaw: match[3] || '' }, rootIdx, bassIdx, notation, match[3] || '');
+  }
+
+  function scoreChordForKeyPro(chord, keyIdx, mode, index, total) {
+    const delta = ((chord.rootIndex - keyIdx) % 12 + 12) % 12;
+    const scale = KEY_MODELS_PRO[mode].intervals;
+    const degree = scale.indexOf(delta);
+    let score = 0;
+
+    if (degree >= 0) {
+      score += 3;
+      const expected = KEY_MODELS_PRO[mode].qualities[degree];
+      const family = chordQualityFamilyPro(chord);
+      if (expected === 'minor' && family === 'minor') score += 2.5;
+      if (expected === 'major' && ['major', 'dominant', 'sus'].includes(family)) score += 2.2;
+      if (expected === 'dim' && family === 'dim') score += 2.5;
+      if (degree === 0 && index === 0) score += 2;
+      if (degree === 0 && index === total - 1) score += 2.5;
+      if (degree === 4 && isDominantLikePro(chord.suffix)) score += 1.2;
+    } else {
+      score += noteToDegreeLabelPro(chord.rootIndex, keyIdx, mode) ? 0.6 : -1.2;
+    }
+
+    if (chord.bassIndex !== null) score += 0.2;
+    return score;
+  }
+
+  function detectKeyFromChordsPro(chords) {
+    if (!chords.length) return null;
+    let best = null;
+    for (let key = 0; key < 12; key += 1) {
+      ['major', 'minor'].forEach((mode) => {
+        const score = chords.reduce((total, chord, index) => {
+          return total + scoreChordForKeyPro(chord, key, mode, index, chords.length);
+        }, 0);
+        if (!best || score > best.score) {
+          best = { key, mode, score };
+        }
+      });
+    }
+    return best;
+  }
+
+  function buildRelativeInfoPro(keyIdx, mode, notation) {
+    if (mode === 'major') {
+      return {
+        label: 'Relativa menor',
+        value: formatNoteIndexPro(keyIdx + 9, notation) + 'm'
+      };
+    }
+    return {
+      label: 'Relativa mayor',
+      value: formatNoteIndexPro(keyIdx + 3, notation)
+    };
+  }
+
+  function formatKeyNamePro(keyIdx, mode, notation) {
+    return formatNoteIndexPro(keyIdx, notation) + ' ' + KEY_MODELS_PRO[mode].label;
+  }
+
+  function analyzeSongPro(parsed) {
+    if (!parsed.chords.length) return null;
+    const detected = detectKeyFromChordsPro(parsed.chords);
+    if (!detected) return null;
+    const relative = buildRelativeInfoPro(detected.key, detected.mode, transState.notation);
+    return {
+      ...detected,
+      keyLabel: formatKeyNamePro(detected.key, detected.mode, transState.notation),
+      relativeLabel: relative.label,
+      relativeValue: relative.value,
+      progression: parsed.chords.slice(0, 8).map((chord) => chordToNashvilleSymbolPro(chord, detected.key, detected.mode)).join(' - ')
+    };
+  }
+
+  function normalizeSemitoneDeltaPro(delta) {
+    if (delta > 6) return delta - 12;
+    if (delta < -6) return delta + 12;
+    return delta;
+  }
+
+  function renderNoteGridPro(gridId, activeIndex, onClick, notation) {
+    const grid = el(gridId);
+    if (!grid) return;
+    const notes = notation === 'flat' ? NOTES_FLAT : NOTES_SHARP;
+    grid.innerHTML = '';
+    notes.forEach((note, index) => {
+      const button = document.createElement('div');
+      button.className = 'note-btn' + (index === activeIndex ? ' active' : '');
+      button.textContent = note;
+      button.onclick = () => onClick(index);
+      grid.appendChild(button);
+    });
+  }
+
+  function getTargetIndexPro(analysis) {
+    if (!analysis) return ((transState.semitones % 12) + 12) % 12;
+    return ((analysis.key + transState.semitones) % 12 + 12) % 12;
+  }
+
+  function updateAnalysisCardPro(analysis, parsed) {
+    el('analysis-key').textContent = analysis ? analysis.keyLabel : '—';
+    el('analysis-relative-label').textContent = analysis ? analysis.relativeLabel : 'Relativa';
+    el('analysis-relative').textContent = analysis ? analysis.relativeValue : '—';
+    el('analysis-progression').textContent = analysis ? (analysis.progression || '—') : '—';
+    el('analysis-chords').textContent = parsed.chords.length ? parsed.chords.length + ' detectados' : '—';
+  }
+
+  function updateTransStatusPro(analysis, parsed) {
+    el('trans-detected').textContent = analysis ? 'Tonalidad detectada: ' + analysis.keyLabel : 'Tonalidad detectada: —';
+    el('trans-count').textContent = parsed.chords.length + ' acordes';
+
+    if (!analysis) {
+      el('target-key-display').textContent = '—';
+      el('semi-label').textContent = '±0';
+      transState.targetKey = null;
+      return;
+    }
+
+    transState.targetKey = formatNoteIndexPro(analysis.key + transState.semitones, transState.notation);
+    el('target-key-display').textContent = transState.targetKey;
+    el('semi-label').textContent = transState.semitones === 0
+      ? '±0'
+      : (transState.semitones > 0 ? '+' : '') + transState.semitones;
+  }
+
+  function renderTransViewsPro(parsed, analysis) {
+    if (!el('trans-input').value.trim()) {
+      el('trans-view-original').innerHTML = '<span style="color:var(--muted2)">El resultado aparecerá aquí…</span>';
+      el('trans-view-nashville').innerHTML = '<span style="color:var(--muted2)">Nashville aparecerá aquí cuando haya acordes válidos.</span>';
+      el('trans-view-transposed').innerHTML = '<span style="color:var(--muted2)">La transposición respetará el formato exacto del texto.</span>';
+      return;
+    }
+
+    el('trans-view-original').innerHTML = renderParsedTextPro(parsed, (token) => {
+      return escapeHtmlPro(token.lead) + '<span class="chord-highlight">' + escapeHtmlPro(token.core) + '</span>' + escapeHtmlPro(token.trail);
+    });
+
+    el('trans-view-transposed').innerHTML = renderParsedTextPro(parsed, (token) => {
+      const transposed = transposeChordObjectPro(token.chord, transState.semitones, transState.notation);
+      return escapeHtmlPro(token.lead) + '<span class="chord-highlight">' + escapeHtmlPro(transposed) + '</span>' + escapeHtmlPro(token.trail);
+    });
+
+    el('trans-view-nashville').innerHTML = analysis
+      ? renderParsedTextPro(parsed, (token) => {
+          const nash = chordToNashvilleSymbolPro(token.chord, analysis.key, analysis.mode);
+          return escapeHtmlPro(token.lead) + '<span class="nashville-highlight">' + escapeHtmlPro(nash) + '</span>' + escapeHtmlPro(token.trail);
+        })
+      : renderParsedTextPro(parsed, (token) => escapeHtmlPro(token.originalToken));
+  }
+
+  function showTransView(view) {
+    transState.view = view;
+    document.querySelectorAll('#trans-view-tabs .view-tab').forEach((tab) => {
+      tab.classList.toggle('active', tab.dataset.view === view);
+    });
+    ['original', 'nashville', 'transposed'].forEach((panel) => {
+      el('trans-view-' + panel).classList.toggle('active', panel === view);
+    });
+  }
+
+  function updateTranspositor() {
+    const text = el('trans-input').value;
+    safeSet(APP_STORAGE_KEYS.transDraft, text);
+    const parsed = tokenizeSongTextPro(text);
+    const analysis = analyzeSongPro(parsed);
+    transState.lastAnalysis = analysis;
+
+    updateAnalysisCardPro(analysis, parsed);
+    updateTransStatusPro(analysis, parsed);
+    renderNoteGridPro('key-grid', getTargetIndexPro(analysis), setTargetKeyByIndex, transState.notation);
+    renderTransViewsPro(parsed, analysis);
+  }
+
+  function handleTransInputPro() {
+    autoResize(el('trans-input'));
+    updateTranspositor();
+  }
+
+  function changeSemi(delta) {
+    transState.semitones = clampPro(transState.semitones + delta, -11, 11);
+    updateTranspositor();
+  }
+
+  function setTargetKeyByIndex(targetIdx) {
+    if (transState.lastAnalysis) {
+      const delta = (targetIdx - transState.lastAnalysis.key + 12) % 12;
+      transState.semitones = normalizeSemitoneDeltaPro(delta);
+    } else {
+      transState.semitones = normalizeSemitoneDeltaPro(targetIdx);
+    }
+    updateTranspositor();
+  }
+
+  function setNotation(notation) {
+    transState.notation = notation;
+    el('notation-sharp').classList.toggle('active', notation === 'sharp');
+    el('notation-flat').classList.toggle('active', notation === 'flat');
+    updateTranspositor();
+  }
+
+  async function copyTrans() {
+    const panel = el('trans-view-' + transState.view);
+    if (!panel) return;
+    if (await writeClipboard(panel.innerText.trim())) showToast('Vista copiada');
+  }
+
+  function clearTrans() {
+    el('trans-input').value = '';
+    autoResize(el('trans-input'));
+    transState.semitones = 0;
+    showTransView('original');
+    updateTranspositor();
+  }
+
+  async function pasteTrans() {
+    const text = await readClipboard();
+    if (!text) return;
+    el('trans-input').value = text;
+    handleTransInputPro();
+    showToast('Texto pegado');
+  }
+
+  function saveTrans() {
+    transState.restorePoint = el('trans-input').value;
+    safeSet(APP_STORAGE_KEYS.transSaved, transState.restorePoint);
+    showToast('Progresión guardada');
+  }
+
+  function restoreTrans() {
+    const saved = transState.restorePoint || safeGet(APP_STORAGE_KEYS.transSaved, el('trans-input').value);
+    el('trans-input').value = saved;
+    autoResize(el('trans-input'));
+    transState.semitones = 0;
+    showTransView('original');
+    updateTranspositor();
+    showToast('Texto restaurado');
+  }
+
+  function setNashKey(index) {
+    nashState.key = index;
+    renderNoteGridPro('nash-key-grid', index, setNashKey, 'sharp');
+    updateNashScale();
+    convertNashville();
+  }
+
+  function setNashMode(mode) {
+    nashState.mode = mode;
+    el('nash-major').classList.toggle('active', mode === 'major');
+    el('nash-minor').classList.toggle('active', mode === 'minor');
+    updateNashScale();
+    convertNashville();
+  }
+
+  function updateNashScale() {
+    const note = formatNoteIndexPro(nashState.key, 'sharp');
+    el('nash-scale-name').textContent = note + ' ' + KEY_MODELS_PRO[nashState.mode].label;
+    const scale = KEY_MODELS_PRO[nashState.mode].intervals;
+    const qualities = KEY_MODELS_PRO[nashState.mode].qualities;
+
+    let table = '<table style="width:100%">';
+    scale.forEach((interval, index) => {
+      const chordNote = formatNoteIndexPro(nashState.key + interval, 'sharp');
+      const suffix = qualities[index] === 'minor' ? 'm' : qualities[index] === 'dim' ? 'dim' : '';
+      table += '<tr>'
+        + '<td style="color:var(--purple); font-weight:700; width:40px">' + DEGREE_LABELS_PRO[index] + '</td>'
+        + '<td style="color:var(--gold); font-weight:600; width:70px">' + chordNote + suffix + '</td>'
+        + '<td style="color:var(--muted); font-size:12px">' + (qualities[index] === 'minor' ? 'menor' : qualities[index] === 'dim' ? 'disminuido' : 'mayor') + '</td>'
+        + '</tr>';
+    });
+    table += '</table>';
+    el('nash-scale-table').innerHTML = table;
+    updateNashRefTable();
+  }
+
+  function updateNashRefTable() {
+    let html = '<div style="display:flex; flex-direction:column; gap:4px">';
+    KEY_MODELS_PRO[nashState.mode].intervals.forEach((interval, index) => {
+      const note = formatNoteIndexPro(nashState.key + interval, 'sharp');
+      const quality = KEY_MODELS_PRO[nashState.mode].qualities[index];
+      const suffix = quality === 'minor' ? 'm' : quality === 'dim' ? 'dim' : '';
+      html += '<div style="display:flex; gap:10px; padding:5px 0; border-bottom:0.5px solid var(--border)">'
+        + '<span style="color:var(--purple); font-weight:700; min-width:40px">' + DEGREE_LABELS_PRO[index] + '</span>'
+        + '<span style="color:var(--gold); font-weight:600; min-width:60px">' + note + suffix + '</span>'
+        + '<span style="color:var(--muted); font-size:12px">' + (quality === 'minor' ? 'menor' : quality === 'dim' ? 'disminuido' : 'mayor') + '</span>'
+        + '</div>';
+    });
+    html += '</div>';
+    el('nash-ref-table').innerHTML = html;
+  }
+
+  function convertNashville() {
+    const text = el('nash-input').value;
+    safeSet(APP_STORAGE_KEYS.nashDraft, text);
+    const parsed = tokenizeSongTextPro(text);
+
+    if (!text.trim()) {
+      el('nash-result-card').style.display = 'none';
+      return;
+    }
+
+    el('nash-output').innerHTML = renderParsedTextPro(parsed, (token) => {
+      const nash = chordToNashvilleSymbolPro(token.chord, nashState.key, nashState.mode);
+      return escapeHtmlPro(token.lead) + '<span class="nashville-highlight">' + escapeHtmlPro(nash) + '</span>' + escapeHtmlPro(token.trail);
+    });
+
+    el('nash-back-output').innerHTML = renderParsedTextPro(parsed, (token) => {
+      const nash = chordToNashvilleSymbolPro(token.chord, nashState.key, nashState.mode);
+      const restored = nashvilleToChordSymbolPro(nash, nashState.key, nashState.mode, transState.notation);
+      return escapeHtmlPro(token.lead) + '<span class="chord-highlight">' + escapeHtmlPro(restored) + '</span>' + escapeHtmlPro(token.trail);
+    });
+
+    el('nash-result-card').style.display = 'block';
+  }
+
+  function handleNashInputPro() {
+    autoResize(el('nash-input'));
+    convertNashville();
+  }
+
+  async function copyNash() {
+    if (await writeClipboard(el('nash-output').innerText.trim())) showToast('Nashville copiado');
+  }
+
+  function clearNash() {
+    el('nash-input').value = '';
+    autoResize(el('nash-input'));
+    convertNashville();
+  }
+
+  async function pasteNash() {
+    const text = await readClipboard();
+    if (!text) return;
+    el('nash-input').value = text;
+    handleNashInputPro();
+    showToast('Texto pegado');
+  }
+
+  function loadTransIntoNash() {
+    el('nash-input').value = el('trans-input').value;
+    handleNashInputPro();
+    showToast('Se cargó el texto del transpositor');
+  }
+
+  function saveNash() {
+    nashState.restorePoint = el('nash-input').value;
+    safeSet(APP_STORAGE_KEYS.nashSaved, nashState.restorePoint);
+    showToast('Texto Nashville guardado');
+  }
+
+  function restoreNash() {
+    const saved = nashState.restorePoint || safeGet(APP_STORAGE_KEYS.nashSaved, el('nash-input').value);
+    el('nash-input').value = saved;
+    handleNashInputPro();
+    showToast('Texto Nashville restaurado');
+  }
+
+  function updateMetroStatusPro(message) {
+    el('metro-status').textContent = message;
+  }
+
+  function persistMetroPro() {
+    safeSet(APP_STORAGE_KEYS.metro, {
+      bpm: metroState.bpm,
+      timeSig: metroState.timeSig,
+      subdiv: metroState.subdiv,
+      sound: metroState.sound,
+      haptics: metroState.haptics,
+      practiceEnabled: metroState.practiceEnabled,
+      practiceStep: metroState.practiceStep,
+      practiceEvery: metroState.practiceEvery
+    });
+  }
+
+  function setActivePillByText(containerId, matcher) {
+    document.querySelectorAll('#' + containerId + ' .pill-opt').forEach((pill) => {
+      pill.classList.toggle('active', matcher(pill.textContent.trim()));
+    });
+  }
+
+  function updatePracticeStatusPro() {
+    el('metro-practice-status').textContent = metroState.practiceEnabled
+      ? '+' + metroState.practiceStep + ' BPM cada ' + metroState.practiceEvery + ' compases'
+      : 'Modo práctica desactivado';
+  }
+
+  function updateMetroSelectionsPro() {
+    setActivePillByText('metro-sound-group', (text) => text === SOUND_LABELS[metroState.sound]);
+    setActivePillByText('metro-haptic-group', (text) => metroState.haptics ? text.includes('Activado') : text.includes('Apagado'));
+    setActivePillByText('metro-practice-toggle', (text) => metroState.practiceEnabled ? text.includes('On') : text.includes('Off'));
+    setActivePillByText('metro-practice-step', (text) => text.includes('+' + metroState.practiceStep));
+    setActivePillByText('metro-practice-every', (text) => text.includes(String(metroState.practiceEvery)));
+    el('metro-bpm-memory').textContent = metroState.bpm + ' BPM guardados';
+    updatePracticeStatusPro();
+  }
+
+  function getAudioCtorPro() {
+    return window.AudioContext || window.webkitAudioContext || null;
+  }
+
+  function ensureNoiseBufferPro(ctx) {
+    if (metroState.noiseBuffer) return metroState.noiseBuffer;
+    const buffer = ctx.createBuffer(1, ctx.sampleRate * 0.08, ctx.sampleRate);
+    const channel = buffer.getChannelData(0);
+    for (let index = 0; index < channel.length; index += 1) {
+      channel[index] = (Math.random() * 2 - 1) * (1 - index / channel.length);
+    }
+    metroState.noiseBuffer = buffer;
+    return buffer;
+  }
+
+  async function unlockMetroAudioPro(showFeedback) {
+    const AudioCtor = getAudioCtorPro();
+    if (!AudioCtor) {
+      updateMetroStatusPro('Este dispositivo no soporta Web Audio.');
+      return false;
+    }
+
+    if (!metroState.audioCtx || metroState.audioCtx.state === 'closed') {
+      metroState.audioCtx = new AudioCtor();
+      metroState.masterGain = metroState.audioCtx.createGain();
+      metroState.masterGain.gain.value = 0.85;
+      metroState.masterGain.connect(metroState.audioCtx.destination);
+    }
+
+    try {
+      if (metroState.audioCtx.state !== 'running') {
+        await metroState.audioCtx.resume();
+      }
+
+      const silentBuffer = metroState.audioCtx.createBuffer(1, 1, metroState.audioCtx.sampleRate);
+      const source = metroState.audioCtx.createBufferSource();
+      source.buffer = silentBuffer;
+      source.connect(metroState.masterGain);
+      source.start(0);
+
+      metroState.unlocked = metroState.audioCtx.state === 'running';
+      updateMetroStatusPro(
+        metroState.unlocked
+          ? 'Audio listo para Safari, Android, PWA y escritorio.'
+          : 'Toca reproducir para volver a activar el audio.'
+      );
+      if (metroState.unlocked && showFeedback) showToast('Audio del metrónomo activado');
+      return metroState.unlocked;
+    } catch (error) {
+      updateMetroStatusPro('No se pudo activar el audio. Toca nuevamente reproducir.');
+      return false;
+    }
+  }
+
+  function setupAudioUnlockPro() {
+    ['touchstart', 'touchend', 'mousedown', 'keydown'].forEach((eventName) => {
+      window.addEventListener(eventName, () => {
+        if (!metroState.unlocked) unlockMetroAudioPro(false);
+      }, { passive: true });
+    });
+  }
+
+  function scheduleOscillatorClickPro(time, options) {
+    const ctx = metroState.audioCtx;
+    const oscillator = ctx.createOscillator();
+    const gain = ctx.createGain();
+    oscillator.type = options.type;
+    oscillator.frequency.setValueAtTime(options.frequency, time);
+    if (options.pitchDrop) {
+      oscillator.frequency.exponentialRampToValueAtTime(options.pitchDrop, time + options.decay);
+    }
+    gain.gain.setValueAtTime(options.gain, time);
+    gain.gain.exponentialRampToValueAtTime(0.001, time + options.decay);
+    oscillator.connect(gain);
+    gain.connect(metroState.masterGain);
+    oscillator.start(time);
+    oscillator.stop(time + options.decay);
+  }
+
+  function scheduleNoiseClickPro(time, accent) {
+    const ctx = metroState.audioCtx;
+    const source = ctx.createBufferSource();
+    source.buffer = ensureNoiseBufferPro(ctx);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'highpass';
+    filter.frequency.value = accent ? 7200 : 5800;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(accent ? 0.55 : 0.34, time);
+    gain.gain.exponentialRampToValueAtTime(0.001, time + 0.035);
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(metroState.masterGain);
+    source.start(time);
+    source.stop(time + 0.04);
+  }
+
+  function scheduleClick(time, accent, subdivision) {
+    if (!metroState.audioCtx || metroState.audioCtx.state !== 'running') return;
+
+    if (metroState.sound === 'classic') {
+      scheduleOscillatorClickPro(time, {
+        type: 'triangle',
+        frequency: accent ? 1600 : subdivision ? 1080 : 1280,
+        pitchDrop: accent ? 980 : subdivision ? 760 : 840,
+        gain: accent ? 0.78 : subdivision ? 0.2 : 0.42,
+        decay: accent ? 0.09 : 0.06
+      });
+      return;
+    }
+
+    if (metroState.sound === 'digital') {
+      scheduleOscillatorClickPro(time, {
+        type: 'square',
+        frequency: accent ? 1380 : subdivision ? 980 : 1120,
+        pitchDrop: accent ? 1120 : subdivision ? 860 : 960,
+        gain: accent ? 0.65 : subdivision ? 0.16 : 0.32,
+        decay: accent ? 0.07 : 0.05
+      });
+      return;
+    }
+
+    if (metroState.sound === 'woodblock') {
+      scheduleOscillatorClickPro(time, {
+        type: 'sine',
+        frequency: accent ? 1120 : subdivision ? 840 : 960,
+        pitchDrop: accent ? 520 : subdivision ? 450 : 480,
+        gain: accent ? 0.72 : subdivision ? 0.18 : 0.36,
+        decay: accent ? 0.06 : 0.04
+      });
+      return;
+    }
+
+    scheduleNoiseClickPro(time, accent);
+  }
+
+  function flashBeat(beatIndex, accent) {
+    document.querySelectorAll('#beat-grid .beat-dot').forEach((dot, index) => {
+      dot.classList.toggle('active', index === beatIndex);
+    });
+    el('bpm-display').classList.add('flash');
+    setTimeout(() => el('bpm-display').classList.remove('flash'), 90);
+    if (metroState.haptics && navigator.vibrate) {
+      navigator.vibrate(accent ? 18 : 8);
+    }
+  }
+
+  function handleCompletedBarPro() {
+    metroState.barCounter += 1;
+    if (!metroState.practiceEnabled) return;
+    if (metroState.barCounter % metroState.practiceEvery !== 0) return;
+    setBpm(metroState.bpm + metroState.practiceStep);
+    updateMetroSelectionsPro();
+    showToast('Modo práctica: ' + metroState.bpm + ' BPM');
+  }
+
+  function scheduler() {
+    const ctx = metroState.audioCtx;
+    if (!ctx) return;
+    const secPerPulse = (60 / metroState.bpm) / metroState.subdiv;
+
+    while (metroState.nextNoteTime < ctx.currentTime + metroState.scheduleAhead) {
+      const pulsesPerBar = metroState.timeSig * metroState.subdiv;
+      const pulseInBar = metroState.pulse % pulsesPerBar;
+      const isMainBeat = pulseInBar % metroState.subdiv === 0;
+      const visualBeat = Math.floor(pulseInBar / metroState.subdiv) % metroState.timeSig;
+      const accent = isMainBeat && visualBeat === 0;
+      const delay = Math.max(0, (metroState.nextNoteTime - ctx.currentTime) * 1000);
+
+      scheduleClick(metroState.nextNoteTime, accent, !isMainBeat);
+      if (isMainBeat) {
+        setTimeout(() => flashBeat(visualBeat, accent), delay);
+      }
+      if (accent && metroState.pulse > 0) {
+        setTimeout(handleCompletedBarPro, delay);
+      }
+
+      metroState.pulse += 1;
+      metroState.nextNoteTime += secPerPulse;
+    }
+  }
+
+  function stopMetroPlaybackPro() {
+    metroState.playing = false;
+    if (metroState.timerId) {
+      clearInterval(metroState.timerId);
+      metroState.timerId = null;
+    }
+    el('metro-play-btn').textContent = '▶';
+    el('metro-play-btn').classList.remove('playing');
+    document.querySelectorAll('#beat-grid .beat-dot').forEach((dot) => dot.classList.remove('active'));
+    el('bpm-display').classList.remove('flash');
+    updateMetroStatusPro('Metrónomo detenido. La siguiente reproducción reutiliza el audio desbloqueado.');
+  }
+
+  function setBpm(value) {
+    metroState.bpm = clampPro(parseInt(value, 10) || 120, 40, 240);
+    el('bpm-display').textContent = metroState.bpm;
+    el('bpm-slider').value = metroState.bpm;
+    el('bpm-name').textContent = getBpmName(metroState.bpm);
+    persistMetroPro();
+  }
+
+  function changeBpm(delta) {
+    setBpm(metroState.bpm + delta);
+  }
+
+  function setTimeSig(beats) {
+    metroState.timeSig = beats;
+    metroState.pulse = 0;
+    document.querySelectorAll('#time-sig-group .pill-opt').forEach((pill) => {
+      pill.classList.toggle('active', pill.textContent.includes(String(beats) + '/'));
+    });
+    renderBeatGrid();
+    persistMetroPro();
+  }
+
+  function setSubdiv(subdiv) {
+    metroState.subdiv = subdiv;
+    document.querySelectorAll('#subdiv-group .pill-opt').forEach((pill, index) => {
+      pill.classList.toggle('active', index === subdiv - 1);
+    });
+    persistMetroPro();
+  }
+
+  function setMetroSound(sound) {
+    metroState.sound = sound;
+    updateMetroSelectionsPro();
+    persistMetroPro();
+  }
+
+  function setHaptics(enabled) {
+    metroState.haptics = enabled;
+    updateMetroSelectionsPro();
+    persistMetroPro();
+  }
+
+  function setPracticeEnabled(enabled) {
+    metroState.practiceEnabled = enabled;
+    updateMetroSelectionsPro();
+    persistMetroPro();
+  }
+
+  function setPracticeStep(step) {
+    metroState.practiceStep = step;
+    updateMetroSelectionsPro();
+    persistMetroPro();
+  }
+
+  function setPracticeEvery(every) {
+    metroState.practiceEvery = every;
+    updateMetroSelectionsPro();
+    persistMetroPro();
+  }
+
+  function renderBeatGrid() {
+    const grid = el('beat-grid');
+    grid.innerHTML = '';
+    for (let beat = 0; beat < metroState.timeSig; beat += 1) {
+      const dot = document.createElement('div');
+      dot.className = 'beat-dot' + (beat === 0 ? ' accent' : '');
+      grid.appendChild(dot);
+    }
+  }
+
+  async function toggleMetro() {
+    if (metroState.playing) {
+      stopMetroPlaybackPro();
+      return;
+    }
+
+    const ready = await unlockMetroAudioPro(true);
+    if (!ready) return;
+
+    metroState.playing = true;
+    metroState.barCounter = 0;
+    metroState.pulse = 0;
+    metroState.nextNoteTime = metroState.audioCtx.currentTime + 0.05;
+    metroState.timerId = setInterval(scheduler, metroState.lookahead);
+    el('metro-play-btn').textContent = '⏹';
+    el('metro-play-btn').classList.add('playing');
+    updateMetroStatusPro('Reproduciendo ' + metroState.timeSig + '/4 con sonido ' + metroState.sound + '.');
+  }
+
+  function tapTempo() {
+    const now = Date.now();
+    metroState.tapTimes = metroState.tapTimes.filter((time) => now - time < 2500);
+    metroState.tapTimes.push(now);
+
+    if (metroState.tapTimes.length >= 2) {
+      const diffs = [];
+      for (let index = 1; index < metroState.tapTimes.length; index += 1) {
+        diffs.push(metroState.tapTimes[index] - metroState.tapTimes[index - 1]);
+      }
+      const average = diffs.reduce((total, value) => total + value, 0) / diffs.length;
+      setBpm(Math.round(60000 / average));
+      updateMetroSelectionsPro();
+    }
+
+    el('tap-btn').style.background = 'rgba(155,114,255,0.24)';
+    setTimeout(() => {
+      el('tap-btn').style.background = '';
+    }, 120);
+  }
+
+  function bootProfessionalMusicPatch() {
+    transState = {
+      semitones: 0,
+      notation: 'sharp',
+      view: 'original',
+      targetKey: null,
+      restorePoint: safeGet(APP_STORAGE_KEYS.transSaved, ''),
+      lastAnalysis: null
+    };
+
+    nashState = {
+      key: 0,
+      mode: 'major',
+      restorePoint: safeGet(APP_STORAGE_KEYS.nashSaved, '')
+    };
+
+    const savedMetro = safeGetJson(APP_STORAGE_KEYS.metro, {});
+    metroState = {
+      bpm: savedMetro.bpm ?? 120,
+      timeSig: savedMetro.timeSig ?? 4,
+      subdiv: savedMetro.subdiv ?? 1,
+      sound: savedMetro.sound ?? 'classic',
+      playing: false,
+      unlocked: false,
+      haptics: savedMetro.haptics ?? true,
+      practiceEnabled: savedMetro.practiceEnabled ?? true,
+      practiceStep: savedMetro.practiceStep ?? 2,
+      practiceEvery: savedMetro.practiceEvery ?? 8,
+      barCounter: 0,
+      pulse: 0,
+      audioCtx: null,
+      masterGain: null,
+      noiseBuffer: null,
+      nextNoteTime: 0,
+      timerId: null,
+      lookahead: 25,
+      scheduleAhead: 0.12,
+      tapTimes: []
+    };
+
+    const transInput = cloneWithoutListeners('trans-input');
+    const nashInput = cloneWithoutListeners('nash-input');
+
+    transInput.value = safeGet(APP_STORAGE_KEYS.transDraft, transState.restorePoint || '');
+    nashInput.value = safeGet(APP_STORAGE_KEYS.nashDraft, nashState.restorePoint || '');
+
+    autoResize(transInput);
+    autoResize(nashInput);
+
+    transInput.addEventListener('input', handleTransInputPro);
+    nashInput.addEventListener('input', handleNashInputPro);
+
+    renderNoteGridPro('key-grid', 0, setTargetKeyByIndex, transState.notation);
+    renderNoteGridPro('nash-key-grid', nashState.key, setNashKey, 'sharp');
+    updateNashScale();
+
+    setBpm(metroState.bpm);
+    setTimeSig(metroState.timeSig);
+    setSubdiv(metroState.subdiv);
+    updateMetroSelectionsPro();
+    el('metro-bpm-memory').textContent = metroState.bpm + ' BPM guardados';
+
+    setupAudioUnlockPro();
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && metroState.playing) stopMetroPlaybackPro();
+    });
+    window.addEventListener('pagehide', stopMetroPlaybackPro);
+
+    showTransView('original');
+    handleTransInputPro();
+    handleNashInputPro();
+  }
+
+  globalThis.showTransView = showTransView;
+  globalThis.updateTranspositor = updateTranspositor;
+  globalThis.changeSemi = changeSemi;
+  globalThis.setTargetKeyByIndex = setTargetKeyByIndex;
+  globalThis.setNotation = setNotation;
+  globalThis.copyTrans = copyTrans;
+  globalThis.clearTrans = clearTrans;
+  globalThis.pasteTrans = pasteTrans;
+  globalThis.saveTrans = saveTrans;
+  globalThis.restoreTrans = restoreTrans;
+  globalThis.setNashKey = setNashKey;
+  globalThis.setNashMode = setNashMode;
+  globalThis.updateNashScale = updateNashScale;
+  globalThis.updateNashRefTable = updateNashRefTable;
+  globalThis.convertNashville = convertNashville;
+  globalThis.copyNash = copyNash;
+  globalThis.clearNash = clearNash;
+  globalThis.pasteNash = pasteNash;
+  globalThis.loadTransIntoNash = loadTransIntoNash;
+  globalThis.saveNash = saveNash;
+  globalThis.restoreNash = restoreNash;
+  globalThis.setBpm = setBpm;
+  globalThis.changeBpm = changeBpm;
+  globalThis.setTimeSig = setTimeSig;
+  globalThis.setSubdiv = setSubdiv;
+  globalThis.setMetroSound = setMetroSound;
+  globalThis.setHaptics = setHaptics;
+  globalThis.setPracticeEnabled = setPracticeEnabled;
+  globalThis.setPracticeStep = setPracticeStep;
+  globalThis.setPracticeEvery = setPracticeEvery;
+  globalThis.renderBeatGrid = renderBeatGrid;
+  globalThis.toggleMetro = toggleMetro;
+  globalThis.tapTempo = tapTempo;
+  globalThis.__harmoniaPro = {
+    tokenizeSongTextPro,
+    analyzeSongPro,
+    chordToNashvilleSymbolPro,
+    nashvilleToChordSymbolPro,
+    transposeChordObjectPro,
+    bootProfessionalMusicPatch
+  };
+
+  bootProfessionalMusicPatch();
+})();
 </script>
 </body>
 </html>
